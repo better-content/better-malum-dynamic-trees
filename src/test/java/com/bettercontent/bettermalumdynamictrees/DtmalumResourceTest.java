@@ -135,6 +135,32 @@ final class DtmalumResourceTest {
         assertExists(GENERATED_ROOT.resolve("data/dynamictrees/tags/items/seeds.json"));
     }
 
+    @Test
+    void generatedLootKeepsBothRunewoodSeedAcquisitionPaths() throws IOException {
+        for (String tree : Set.of("runewood", "azure_runewood")) {
+            Path loot = GENERATED_ROOT.resolve("data/better_malum_dynamic_trees/loot_tables");
+            JsonObject voluntary = readObject(loot.resolve("trees/voluntary/" + tree + ".json"));
+            JsonObject voluntaryEntry = voluntary.getAsJsonArray("pools").get(0).getAsJsonObject()
+                    .getAsJsonArray("entries").get(0).getAsJsonObject();
+            assertEquals("better_malum_dynamic_trees:" + tree + "_seed", voluntaryEntry.get("name").getAsString());
+            assertEquals("dynamictrees:voluntary_seed_drop_chance", voluntaryEntry.getAsJsonArray("conditions")
+                    .get(0).getAsJsonObject().get("condition").getAsString());
+
+            JsonObject leaves = readObject(loot.resolve("blocks/" + tree + "_leaves.json"));
+            JsonObject alternatives = leaves.getAsJsonArray("pools").get(0).getAsJsonObject()
+                    .getAsJsonArray("entries").get(0).getAsJsonObject();
+            assertEquals("minecraft:alternatives", alternatives.get("type").getAsString());
+            JsonArray children = alternatives.getAsJsonArray("children");
+            assertEquals("malum:" + tree + "_leaves", children.get(0).getAsJsonObject().get("name").getAsString());
+            assertEquals("dynamictrees:seed_item", children.get(1).getAsJsonObject().get("type").getAsString());
+            assertTrue(children.get(1).getAsJsonObject().getAsJsonArray("conditions").asList().stream()
+                    .map(JsonElement::getAsJsonObject)
+                    .anyMatch(condition -> "dynamictrees:seasonal_seed_drop_chance"
+                            .equals(condition.get("condition").getAsString())),
+                    "leaf seed drop should retain its seasonal chance gate for " + tree);
+        }
+    }
+
     private static Set<String> resourceIds(Path directory) throws IOException {
         try (var paths = Files.list(directory)) {
             Set<String> ids = paths.filter(DtmalumResourceTest::isJson)
